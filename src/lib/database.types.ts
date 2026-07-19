@@ -122,6 +122,94 @@ export interface Database {
         Update: Partial<Database["public"]["Tables"]["flow_charts"]["Insert"]>;
         Relationships: [];
       };
+      bc_table_catalog: {
+        Row: {
+          id: string;
+          source_file_id: string | null;
+          company_name: string;
+          table_no: number;
+          table_name: string;
+          record_count: number;
+          record_size_bytes: number | null;
+          size_kb: number | null;
+          ingested_at: string;
+        };
+        Insert: {
+          id?: string;
+          source_file_id?: string | null;
+          company_name: string;
+          table_no: number;
+          table_name: string;
+          record_count?: number;
+          record_size_bytes?: number | null;
+          size_kb?: number | null;
+          ingested_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["bc_table_catalog"]["Insert"]>;
+        Relationships: [];
+      };
+      bc_tables: {
+        Row: {
+          id: string;
+          source_file_id: string;
+          filename: string;
+          sheet_name: string;
+          bc_table_no: number | null;
+          bc_table_name: string | null;
+          columns: string[];
+          row_count: number;
+          ingested_at: string;
+        };
+        Insert: {
+          id?: string;
+          source_file_id: string;
+          filename: string;
+          sheet_name: string;
+          bc_table_no?: number | null;
+          bc_table_name?: string | null;
+          columns: string[];
+          row_count?: number;
+          ingested_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["bc_tables"]["Insert"]>;
+        Relationships: [];
+      };
+      bc_rows: {
+        Row: {
+          id: string;
+          table_id: string;
+          row_index: number;
+          data: Record<string, unknown>;
+          search_text: string;
+        };
+        Insert: {
+          id?: string;
+          table_id: string;
+          row_index: number;
+          data: Record<string, unknown>;
+          search_text: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["bc_rows"]["Insert"]>;
+        Relationships: [];
+      };
+      bc_column_links: {
+        Row: {
+          id: string;
+          source_table_id: string;
+          column_name: string;
+          links_to_table_name: string;
+          links_to_field: string;
+        };
+        Insert: {
+          id?: string;
+          source_table_id: string;
+          column_name: string;
+          links_to_table_name: string;
+          links_to_field?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["bc_column_links"]["Insert"]>;
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;

@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
     retrieveContextAgentic(message),
   ]);
 
-  const { chunks: contextChunks, passes, strategy, passLog } = agenticResult;
+  const { chunks: contextChunks, passes, strategy, passLog, bcStructured } = agenticResult;
 
   await db.from("chat_messages").insert({ session_id: sessionId, role: "user", content: message });
 
@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
     passes,
     passLog,
   });
-  const context = formatContextForPrompt(contextChunks, message);
+  const context = formatContextForPrompt(contextChunks, message, bcStructured);
 
   const result = streamText({
     model: chatModel(),

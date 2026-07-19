@@ -1,3 +1,6 @@
+import { formatBcStructuredContext } from "./bc-context";
+import { queryBcStructured, type BcStructuredResult } from "./bc-query";
+import { supabaseAdmin } from "./supabase";
 import { computeRagConfidence } from "./rag-confidence";
 import {
   classifyQueryStrategy,
@@ -17,6 +20,7 @@ export interface AgenticRetrievalResult {
   groundingScore: number;
   /** Human-readable log of what each pass did (shown in Evidence panel). */
   passLog: string[];
+  bcStructured?: BcStructuredResult;
 }
 
 function dedupeMergedChunks(chunks: RetrievedChunk[]): RetrievedChunk[] {
@@ -75,8 +79,23 @@ export async function retrieveContextAgentic(
   const strategy = classifyQueryStrategy(query);
   const passLog: string[] = [];
 
+  const bcStructuredPromise =
+    strategy === "bc_setup"
+      ? queryBcStructured(query, supabaseAdmin()).catch(() => undefined)
+      : Promise.resolve(undefined);
+
   let chunks = await retrieveContext(query);
   let confidence = computeRagConfidence(chunks, query);
+  const bcStructured = await bcStructuredPromise;
+
+  if (bcStructured) {
+    const structuredBlock = formatBcStructuredContext(bcStructured);
+    const structuredLines = structuredBlock ? structuredBlock.split("\n").length : 0;
+    passLog.push(
+      `Structured BC query: catalog ${bcStructured.catalogMatches.length}, links ${bcStructured.columnLinks.length}, rows ${bcStructured.matchedRows.length} (${structuredLines} context lines)`
+    );
+  }
+
   passLog.push(
     `Pass 1 (original query, strategy **${strategy}**): ${chunks.length} chunk(s), grounding ${confidence.groundingScore}/100`
   );
@@ -88,6 +107,7 @@ export async function retrieveContextAgentic(
       passes: 1,
       groundingScore: confidence.groundingScore,
       passLog,
+      bcStructured,
     };
   }
 
@@ -114,5 +134,6 @@ export async function retrieveContextAgentic(
     passes,
     groundingScore: confidence.groundingScore,
     passLog,
+    bcStructured,
   };
 }

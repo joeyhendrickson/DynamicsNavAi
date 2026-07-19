@@ -1,7 +1,9 @@
 import { embedChunksInBatches } from "./embed-batch";
+import { isSpreadsheetFile } from "./extract-text";
 import { downloadFileFromGcs } from "./gcs";
 import { extractText } from "./extract-text";
 import { chunkFileText, enrichChunkForEmbedding, parseSectionLabel } from "./chunk";
+import { ingestBcSpreadsheet } from "./parse-bc-spreadsheet";
 import { getPineconeIndex, type KnowledgeChunkMetadata } from "./pinecone";
 import { supabaseAdmin } from "./supabase";
 import type { UploadedFileRow } from "./types";
@@ -34,6 +36,22 @@ export async function vectorizeFile(fileId: string): Promise<VectorizeResult> {
     await db.from("uploaded_files").update({ status: "chunking" }).eq("id", fileId);
 
     const buffer = await downloadFileFromGcs(fileRow.gcs_path);
+
+    if (isSpreadsheetFile(fileRow.filename, fileRow.mime_type ?? undefined)) {
+      const bcResult = await ingestBcSpreadsheet(
+        buffer,
+        fileRow.filename,
+        fileId,
+        db
+      );
+      if (bcResult) {
+        console.info(
+          `[vectorize] BC structured ingest for ${fileRow.filename}:`,
+          bcResult
+        );
+      }
+    }
+
     const text = await extractText(buffer, fileRow.filename, fileRow.mime_type ?? undefined);
     const chunks = chunkFileText(
       text,
@@ -68,6 +86,12 @@ export async function vectorizeFile(fileId: string): Promise<VectorizeResult> {
     });
 
     const index = getPineconeIndex();
+    try {
+      await index.deleteMany({ filter: { fileId: { $eq: fileId } } });
+    } catch {
+      // Older vectors may use different IDs; upsert still refreshes current chunks.
+    }
+
     const batchSize = 100;
     for (let i = 0; i < vectors.length; i += batchSize) {
       await index.upsert({ records: vectors.slice(i, i + batchSize) });
