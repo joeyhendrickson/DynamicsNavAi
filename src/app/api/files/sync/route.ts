@@ -1,14 +1,17 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { listGcsFiles } from "@/lib/gcs";
 import { supabaseAdmin } from "@/lib/supabase";
 import { vectorizeFile } from "@/lib/vectorize";
+import { resolveActiveWorkspace } from "@/lib/workspace";
 
-export async function POST() {
+export async function POST(request: NextRequest) {
+  const workspace = await resolveActiveWorkspace(request);
   const db = supabaseAdmin();
+  const prefix = `workspaces/${workspace.id}/`;
 
   const [gcsFiles, { data: tracked, error: trackedError }] = await Promise.all([
-    listGcsFiles(),
-    db.from("uploaded_files").select("gcs_path"),
+    listGcsFiles(prefix),
+    db.from("uploaded_files").select("gcs_path").eq("workspace_id", workspace.id),
   ]);
 
   if (trackedError) {
@@ -23,6 +26,7 @@ export async function POST() {
       const filename = file.name.split("/").pop() || file.name;
       const size = file.metadata?.size ? Number(file.metadata.size) : null;
       return {
+        workspace_id: workspace.id,
         filename,
         gcs_path: file.name,
         mime_type: file.metadata?.contentType ?? null,

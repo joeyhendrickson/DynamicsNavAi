@@ -74,7 +74,8 @@ function followUpQueries(strategy: QueryStrategy, query: string): string[] {
  * Final answer still uses one streamText call with a similar-sized context window.
  */
 export async function retrieveContextAgentic(
-  query: string
+  query: string,
+  namespace = ""
 ): Promise<AgenticRetrievalResult> {
   const strategy = classifyQueryStrategy(query);
   const passLog: string[] = [];
@@ -84,7 +85,7 @@ export async function retrieveContextAgentic(
       ? queryBcStructured(query, supabaseAdmin()).catch(() => undefined)
       : Promise.resolve(undefined);
 
-  let chunks = await retrieveContext(query);
+  let chunks = await retrieveContext(query, undefined, namespace);
   let confidence = computeRagConfidence(chunks, query);
   const bcStructured = await bcStructuredPromise;
 
@@ -117,7 +118,7 @@ export async function retrieveContextAgentic(
   for (const followUp of followUps) {
     if (passes >= MAX_RETRIEVAL_PASSES) break;
 
-    const more = await retrieveContext(followUp);
+    const more = await retrieveContext(followUp, undefined, namespace);
     passes++;
     chunks = dedupeMergedChunks([...chunks, ...more]);
     confidence = computeRagConfidence(chunks, query);

@@ -6,6 +6,7 @@ export type {
   ChatTab,
   MessageRole,
   FileStatus,
+  WorkspaceRow,
   ChatSessionRow,
   ChatMessageRow,
   GeneratedQuestionRow,

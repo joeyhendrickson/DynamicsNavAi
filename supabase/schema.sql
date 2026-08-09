@@ -20,14 +20,26 @@ do $$ begin
   create type file_status as enum ('uploaded', 'chunking', 'embedding', 'vectorized', 'error');
 exception when duplicate_object then null; end $$;
 
+-- Workspaces partition sessions, files, and vector namespaces per client/project.
+create table if not exists workspaces (
+  id uuid primary key default gen_random_uuid(),
+  name text not null default 'Untitled workspace',
+  pinecone_namespace text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 -- One row per chat "session" in either the Advisor or Persona Interview tab.
 create table if not exists chat_sessions (
   id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references workspaces(id) on delete cascade,
   tab chat_tab not null,
   title text not null default 'Untitled session',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+create index if not exists chat_sessions_workspace_id_idx on chat_sessions(workspace_id);
 
 create table if not exists chat_messages (
   id uuid primary key default gen_random_uuid(),
@@ -70,6 +82,7 @@ create index if not exists persona_live_transcripts_session_id_idx on persona_li
 -- Tracks each file through the GCS upload -> chunk -> embed -> Pinecone pipeline.
 create table if not exists uploaded_files (
   id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references workspaces(id) on delete cascade,
   filename text not null,
   gcs_path text not null,
   mime_type text,
@@ -82,10 +95,13 @@ create table if not exists uploaded_files (
   vectorized_at timestamptz
 );
 
+create index if not exists uploaded_files_workspace_id_idx on uploaded_files(workspace_id);
+
 -- Generated process-flow-chart images (Advisor tab), linked back to the
 -- session that produced them.
 create table if not exists flow_charts (
   id uuid primary key default gen_random_uuid(),
+  workspace_id uuid references workspaces(id) on delete cascade,
   session_id uuid references chat_sessions(id) on delete set null,
   prompt text not null,
   image_url text not null,
@@ -108,6 +124,7 @@ create trigger touch_chat_session_on_message
   after insert on chat_messages
   for each row execute function touch_chat_session();
 
+alter table workspaces enable row level security;
 alter table chat_sessions enable row level security;
 alter table chat_messages enable row level security;
 alter table generated_questions enable row level security;

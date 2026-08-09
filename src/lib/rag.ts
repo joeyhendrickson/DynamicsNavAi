@@ -381,7 +381,8 @@ function composeStrategyContext(
 
 export async function retrieveContext(
   query: string,
-  topK = DEFAULT_TOP_K
+  topK = DEFAULT_TOP_K,
+  namespace = ""
 ): Promise<RetrievedChunk[]> {
   const strategy = classifyQueryStrategy(query);
   const strategyConfig = STRATEGY_CONFIG[strategy];
@@ -454,7 +455,7 @@ export async function retrieveContext(
     embedJobs.map((job, index) => [job.key, embeddingResults[index].embedding])
   ) as Record<EmbedKey, number[]>;
 
-  const index = getPineconeIndex();
+  const index = getPineconeIndex(namespace || undefined);
 
   const primaryTopK =
     strategy !== "general" && strategy !== "process_narrative"

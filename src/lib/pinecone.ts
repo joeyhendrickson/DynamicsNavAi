@@ -10,13 +10,13 @@ function getPinecone(): Pinecone {
   return pineconeClient;
 }
 
-export function getPineconeIndex() {
+export function getPineconeIndex(namespace?: string) {
   const pc = getPinecone();
   const host = env.pineconeHost();
-  // Targeting by host avoids an extra describe_index lookup on every request.
-  return host
+  const base = host
     ? pc.index(env.pineconeIndexName(), host)
     : pc.index(env.pineconeIndexName());
+  return namespace ? base.namespace(namespace) : base;
 }
 
 export interface KnowledgeChunkMetadata {

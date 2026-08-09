@@ -11,6 +11,7 @@
   "dependencies": {
     "@ai-sdk/openai": "^4.0.11",
     "@google-cloud/storage": "^7.21.0",
+    "@napi-rs/canvas": "^1.0.5",
     "@pinecone-database/pinecone": "^8.0.0",
     "@supabase/supabase-js": "^2.110.2",
     "ai": "^7.0.22",

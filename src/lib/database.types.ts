@@ -4,9 +4,28 @@ import type { RagTurnMetadata } from "./rag-confidence";
 export interface Database {
   public: {
     Tables: {
+      workspaces: {
+        Row: {
+          id: string;
+          name: string;
+          pinecone_namespace: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name?: string;
+          pinecone_namespace?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["workspaces"]["Insert"]>;
+        Relationships: [];
+      };
       chat_sessions: {
         Row: {
           id: string;
+          workspace_id: string;
           tab: ChatTab;
           title: string;
           created_at: string;
@@ -14,6 +33,7 @@ export interface Database {
         };
         Insert: {
           id?: string;
+          workspace_id: string;
           tab: ChatTab;
           title?: string;
           created_at?: string;
@@ -77,6 +97,7 @@ export interface Database {
       uploaded_files: {
         Row: {
           id: string;
+          workspace_id: string;
           filename: string;
           gcs_path: string;
           mime_type: string | null;
@@ -90,6 +111,7 @@ export interface Database {
         };
         Insert: {
           id?: string;
+          workspace_id: string;
           filename: string;
           gcs_path: string;
           mime_type?: string | null;
@@ -107,6 +129,7 @@ export interface Database {
       flow_charts: {
         Row: {
           id: string;
+          workspace_id: string | null;
           session_id: string | null;
           prompt: string;
           image_url: string;
@@ -114,6 +137,7 @@ export interface Database {
         };
         Insert: {
           id?: string;
+          workspace_id?: string | null;
           session_id?: string | null;
           prompt: string;
           image_url: string;

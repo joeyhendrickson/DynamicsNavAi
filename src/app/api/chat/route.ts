@@ -46,13 +46,31 @@ export async function POST(request: NextRequest) {
 
   const db = supabaseAdmin();
 
+  const { data: session, error: sessionError } = await db
+    .from("chat_sessions")
+    .select("id, workspace_id")
+    .eq("id", sessionId)
+    .single();
+
+  if (sessionError || !session) {
+    return new Response(JSON.stringify({ error: "Session not found" }), { status: 404 });
+  }
+
+  const { data: workspace } = await db
+    .from("workspaces")
+    .select("pinecone_namespace")
+    .eq("id", session.workspace_id)
+    .single();
+
+  const namespace = workspace?.pinecone_namespace ?? "";
+
   const [{ data: priorMessages }, agenticResult] = await Promise.all([
     db
       .from("chat_messages")
       .select("role, content")
       .eq("session_id", sessionId)
       .order("created_at", { ascending: true }),
-    retrieveContextAgentic(message),
+    retrieveContextAgentic(message, namespace),
   ]);
 
   const { chunks: contextChunks, passes, strategy, passLog, bcStructured } = agenticResult;

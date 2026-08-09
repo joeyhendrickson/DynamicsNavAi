@@ -32,6 +32,14 @@ export async function vectorizeFile(fileId: string): Promise<VectorizeResult> {
     return { ok: false, error: "File not found" };
   }
 
+  const { data: workspace } = await db
+    .from("workspaces")
+    .select("pinecone_namespace")
+    .eq("id", fileRow.workspace_id)
+    .single();
+
+  const namespace = workspace?.pinecone_namespace ?? "";
+
   try {
     await db.from("uploaded_files").update({ status: "chunking" }).eq("id", fileId);
 
@@ -85,7 +93,7 @@ export async function vectorizeFile(fileId: string): Promise<VectorizeResult> {
       };
     });
 
-    const index = getPineconeIndex();
+    const index = getPineconeIndex(namespace || undefined);
     try {
       await index.deleteMany({ filter: { fileId: { $eq: fileId } } });
     } catch {
@@ -102,7 +110,7 @@ export async function vectorizeFile(fileId: string): Promise<VectorizeResult> {
       .update({
         status: "vectorized",
         chunk_count: chunks.length,
-        pinecone_namespace: null,
+        pinecone_namespace: namespace,
         vectorized_at: new Date().toISOString(),
       })
       .eq("id", fileId)
