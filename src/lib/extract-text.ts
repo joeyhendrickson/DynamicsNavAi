@@ -1,24 +1,11 @@
-import path from "path";
 import { extractImageText, isImageFile } from "./extract-image";
 import { extractPptx } from "./extract-pptx";
 
 const TEXT_EXTENSIONS = new Set(["txt", "md", "csv", "json"]);
 
 async function extractPdf(buffer: Buffer): Promise<string> {
-  const { PDFParse } = await import("pdf-parse");
-  const workerPath = path.join(
-    process.cwd(),
-    "node_modules/pdf-parse/dist/pdf-parse/esm/pdf.worker.mjs"
-  );
-  PDFParse.setWorker(`file://${workerPath}`);
-
-  const parser = new PDFParse({ data: buffer });
-  try {
-    const result = await parser.getText();
-    return result.text;
-  } finally {
-    await parser.destroy();
-  }
+  const { extractPdfText } = await import("./extract-pdf");
+  return extractPdfText(buffer);
 }
 
 async function extractDocx(buffer: Buffer): Promise<string> {
