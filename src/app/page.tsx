@@ -53,7 +53,7 @@ export default function Home() {
             S
           </div>
           <div>
-            <h1 className="text-sm font-semibold leading-none">Sing Creative Advisor</h1>
+            <h1 className="text-sm font-semibold leading-none">Sudden Impact Labs Advisor</h1>
             <p className="text-[11px] text-muted leading-none mt-0.5">
               Business Central process intelligence
             </p>

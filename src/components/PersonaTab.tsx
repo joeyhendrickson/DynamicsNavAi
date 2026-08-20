@@ -7,7 +7,7 @@ import { PersonaLeftPanel } from "@/components/PersonaLeftPanel";
 import { PanelHeader } from "@/components/PanelHeader";
 import { ChatMessageList } from "@/components/ChatMessageList";
 import { ChatComposer } from "@/components/ChatComposer";
-import { exportTranscript, exportJson } from "@/lib/export";
+import { exportTranscript, exportJson, downloadSessionPdf } from "@/lib/export";
 import { combinePersonaTranscript } from "@/lib/persona-transcript";
 
 export function PersonaTab() {
@@ -34,6 +34,17 @@ export function PersonaTab() {
   const [selectedTranscriptId, setSelectedTranscriptId] = useState<string | null>(null);
   const [renameFocusSessionId, setRenameFocusSessionId] = useState<string | null>(null);
   const [headerRenameFocus, setHeaderRenameFocus] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  const handlePdfExport = async (scope: "chat" | "full") => {
+    if (!currentSessionId) return;
+    setExportError(null);
+    try {
+      await downloadSessionPdf(currentSessionId, scope);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : "PDF export failed");
+    }
+  };
 
   useEffect(() => {
     setTranscript("");
@@ -186,13 +197,28 @@ export function PersonaTab() {
           onSave={currentSessionId ? handleRename : undefined}
           autoFocusRename={headerRenameFocus}
           onRenameFocusHandled={() => setHeaderRenameFocus(false)}
-          onExport={
+          exportActions={
             currentSessionId
-              ? () => exportTranscript(currentTitle, messages, questions)
+              ? [
+                  {
+                    label: "Markdown",
+                    onClick: () => exportTranscript(currentTitle, messages, questions),
+                  },
+                  {
+                    label: "PDF — Chat",
+                    onClick: () => handlePdfExport("chat"),
+                  },
+                  {
+                    label: "PDF — Full session",
+                    onClick: () => handlePdfExport("full"),
+                  },
+                ]
               : undefined
           }
           disabled={!currentSessionId}
         />
+
+        {exportError && <p className="px-4 py-1 text-xs text-danger">{exportError}</p>}
 
         <ChatMessageList
           messages={messages}

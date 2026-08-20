@@ -1,4 +1,4 @@
--- BC structured data layer for the Sing Creative Advisor
+-- BC structured data layer for the Sudden Impact Labs Advisor
 -- Run once in Supabase SQL editor after reviewing:
 -- https://supabase.com/dashboard/project/onzvbofjdhdfsghgzmve/sql/new
 --

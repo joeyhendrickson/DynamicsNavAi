@@ -47,7 +47,7 @@ export function LoginForm() {
             S
           </div>
           <div>
-            <h1 className="text-base font-semibold leading-none">Sing Creative Advisor</h1>
+            <h1 className="text-base font-semibold leading-none">Sudden Impact Labs Advisor</h1>
           </div>
         </div>
 

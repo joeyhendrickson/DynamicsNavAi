@@ -4,7 +4,7 @@ import { chatModel } from "@/lib/ai";
 import { retrieveContext, formatContextForPrompt } from "@/lib/rag";
 import { supabaseAdmin } from "@/lib/supabase";
 
-const BASE_SYSTEM_PROMPT = `You are the Sing Creative Advisor's Persona Interview Copilot. You support live persona interviews conducted with Business Central users at Renaissance Services.
+const BASE_SYSTEM_PROMPT = `You are the Sudden Impact Labs Advisor's Persona Interview Copilot. You support live persona interviews conducted with Business Central users at Renaissance Services.
 
 You have access to:
 1. A live transcript excerpt from the current interview (pasted by the interviewer in real time)

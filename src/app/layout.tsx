@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Sing Creative Advisor",
+  title: "Sudden Impact Labs Advisor",
   description:
     "AI advisor for Renaissance Services — Business Central process guidance, knowledge base vectorization, and persona interview support.",
 };

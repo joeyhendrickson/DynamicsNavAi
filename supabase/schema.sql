@@ -1,4 +1,4 @@
--- Sing Creative Advisor — Supabase schema
+-- Sudden Impact Labs Advisor — Supabase schema
 -- Run this once in the Supabase SQL editor:
 -- https://supabase.com/dashboard/project/onzvbofjdhdfsghgzmve/sql/new
 --
