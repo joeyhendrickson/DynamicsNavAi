@@ -1,3 +1,5 @@
+import type { BcStructuredResult } from "./bc-query";
+import { formatBcStructuredContext } from "./bc-context";
 import { embed } from "ai";
 import { embeddingModel, embeddingProviderOptions } from "./ai";
 import { parseSectionLabel } from "./chunk";
@@ -379,7 +381,8 @@ function composeStrategyContext(
 
 export async function retrieveContext(
   query: string,
-  topK = DEFAULT_TOP_K
+  topK = DEFAULT_TOP_K,
+  namespace = ""
 ): Promise<RetrievedChunk[]> {
   const strategy = classifyQueryStrategy(query);
   const strategyConfig = STRATEGY_CONFIG[strategy];
@@ -452,7 +455,7 @@ export async function retrieveContext(
     embedJobs.map((job, index) => [job.key, embeddingResults[index].embedding])
   ) as Record<EmbedKey, number[]>;
 
-  const index = getPineconeIndex();
+  const index = getPineconeIndex(namespace || undefined);
 
   const primaryTopK =
     strategy !== "general" && strategy !== "process_narrative"
@@ -597,14 +600,20 @@ function extractOrgRoles(chunks: RetrievedChunk[]): { label: string; person: str
 
 export function formatContextForPrompt(
   chunks: RetrievedChunk[],
-  query?: string
+  query?: string,
+  bcStructured?: BcStructuredResult
 ): string {
-  if (chunks.length === 0) {
+  if (chunks.length === 0 && !bcStructured) {
     return "No relevant knowledge base context was found for this query.";
   }
 
   const strategy = query ? classifyQueryStrategy(query) : "general";
   let header = `## Answer focus\n${ANSWER_FOCUS[strategy]}\n\n`;
+
+  const structuredBlock = bcStructured ? formatBcStructuredContext(bcStructured) : "";
+  if (structuredBlock) {
+    header += structuredBlock + "\n";
+  }
 
   if (query && isImplementationPartnerQuery(query)) {
     const implText = chunks.map((c) => c.text).join("\n");
@@ -642,6 +651,10 @@ export function formatContextForPrompt(
       return `[Source ${i + 1} — ${location} | relevance ${chunk.score.toFixed(2)}]\n${chunk.text}`;
     })
     .join("\n\n");
+
+  if (chunks.length === 0) {
+    return header.trim();
+  }
 
   return header + body;
 }

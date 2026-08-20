@@ -1,3 +1,6 @@
+import { formatBcStructuredContext } from "./bc-context";
+import { queryBcStructured, type BcStructuredResult } from "./bc-query";
+import { supabaseAdmin } from "./supabase";
 import { computeRagConfidence } from "./rag-confidence";
 import {
   classifyQueryStrategy,
@@ -17,6 +20,7 @@ export interface AgenticRetrievalResult {
   groundingScore: number;
   /** Human-readable log of what each pass did (shown in Evidence panel). */
   passLog: string[];
+  bcStructured?: BcStructuredResult;
 }
 
 function dedupeMergedChunks(chunks: RetrievedChunk[]): RetrievedChunk[] {
@@ -70,13 +74,29 @@ function followUpQueries(strategy: QueryStrategy, query: string): string[] {
  * Final answer still uses one streamText call with a similar-sized context window.
  */
 export async function retrieveContextAgentic(
-  query: string
+  query: string,
+  namespace = ""
 ): Promise<AgenticRetrievalResult> {
   const strategy = classifyQueryStrategy(query);
   const passLog: string[] = [];
 
-  let chunks = await retrieveContext(query);
+  const bcStructuredPromise =
+    strategy === "bc_setup"
+      ? queryBcStructured(query, supabaseAdmin()).catch(() => undefined)
+      : Promise.resolve(undefined);
+
+  let chunks = await retrieveContext(query, undefined, namespace);
   let confidence = computeRagConfidence(chunks, query);
+  const bcStructured = await bcStructuredPromise;
+
+  if (bcStructured) {
+    const structuredBlock = formatBcStructuredContext(bcStructured);
+    const structuredLines = structuredBlock ? structuredBlock.split("\n").length : 0;
+    passLog.push(
+      `Structured BC query: catalog ${bcStructured.catalogMatches.length}, links ${bcStructured.columnLinks.length}, rows ${bcStructured.matchedRows.length} (${structuredLines} context lines)`
+    );
+  }
+
   passLog.push(
     `Pass 1 (original query, strategy **${strategy}**): ${chunks.length} chunk(s), grounding ${confidence.groundingScore}/100`
   );
@@ -88,6 +108,7 @@ export async function retrieveContextAgentic(
       passes: 1,
       groundingScore: confidence.groundingScore,
       passLog,
+      bcStructured,
     };
   }
 
@@ -97,7 +118,7 @@ export async function retrieveContextAgentic(
   for (const followUp of followUps) {
     if (passes >= MAX_RETRIEVAL_PASSES) break;
 
-    const more = await retrieveContext(followUp);
+    const more = await retrieveContext(followUp, undefined, namespace);
     passes++;
     chunks = dedupeMergedChunks([...chunks, ...more]);
     confidence = computeRagConfidence(chunks, query);
@@ -114,5 +135,6 @@ export async function retrieveContextAgentic(
     passes,
     groundingScore: confidence.groundingScore,
     passLog,
+    bcStructured,
   };
 }

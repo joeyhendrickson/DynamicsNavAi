@@ -5,6 +5,8 @@ import { useState } from "react";
 import { AdvisorTab } from "@/components/AdvisorTab";
 import { VectorizeTab } from "@/components/VectorizeTab";
 import { PersonaTab } from "@/components/PersonaTab";
+import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
+import { useWorkspace } from "@/hooks/useWorkspace";
 
 type TabKey = "advisor" | "vectorize" | "persona";
 
@@ -18,6 +20,17 @@ export default function Home() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<TabKey>("advisor");
   const [loggingOut, setLoggingOut] = useState(false);
+  const {
+    workspaces,
+    activeWorkspace,
+    loading: loadingWorkspaces,
+    renameWorkspaceId,
+    setRenameWorkspaceId,
+    createWorkspace,
+    switchWorkspace,
+    renameWorkspace,
+    deleteWorkspace,
+  } = useWorkspace();
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -30,6 +43,8 @@ export default function Home() {
     }
   }
 
+  const workspaceKey = activeWorkspace?.id ?? "loading";
+
   return (
     <div className="flex h-screen flex-col bg-bg text-text">
       <header className="flex items-center justify-between border-b border-border bg-surface px-5 py-3 shrink-0">
@@ -38,13 +53,24 @@ export default function Home() {
             S
           </div>
           <div>
-            <h1 className="text-sm font-semibold leading-none">Sing Creative Advisor</h1>
+            <h1 className="text-sm font-semibold leading-none">Sudden Impact Labs Advisor</h1>
             <p className="text-[11px] text-muted leading-none mt-0.5">
               Business Central process intelligence
             </p>
           </div>
         </div>
         <div className="flex items-center gap-3">
+          <WorkspaceSwitcher
+            workspaces={workspaces}
+            activeWorkspace={activeWorkspace}
+            loading={loadingWorkspaces}
+            onSwitch={switchWorkspace}
+            onCreate={createWorkspace}
+            onRename={renameWorkspace}
+            onDelete={deleteWorkspace}
+            renameWorkspaceId={renameWorkspaceId}
+            onRenameFocusHandled={() => setRenameWorkspaceId(null)}
+          />
           <nav className="flex gap-1 bg-surface-2 rounded-lg p-1">
             {TABS.map((tab) => (
               <button
@@ -73,9 +99,9 @@ export default function Home() {
       </header>
 
       <main className="flex-1 overflow-hidden">
-        {activeTab === "advisor" && <AdvisorTab />}
-        {activeTab === "vectorize" && <VectorizeTab />}
-        {activeTab === "persona" && <PersonaTab />}
+        {activeTab === "advisor" && <AdvisorTab key={workspaceKey} />}
+        {activeTab === "vectorize" && <VectorizeTab key={workspaceKey} />}
+        {activeTab === "persona" && <PersonaTab key={workspaceKey} />}
       </main>
     </div>
   );

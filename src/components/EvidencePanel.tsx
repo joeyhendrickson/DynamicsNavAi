@@ -8,16 +8,31 @@ import { ConfidenceBadge } from "./ConfidenceBadge";
 interface Props {
   metadata: RagTurnMetadata | null;
   emptyHint?: string;
+  onExportPdf?: () => void | Promise<void>;
+  exportingPdf?: boolean;
 }
 
-export function EvidencePanel({ metadata, emptyHint }: Props) {
+export function EvidencePanel({ metadata, emptyHint, onExportPdf, exportingPdf }: Props) {
   if (!metadata) {
     return (
-      <div className="flex flex-1 items-center justify-center px-8 text-center">
-        <p className="text-sm text-muted max-w-md">
-          {emptyHint ??
-            "Send a message in Chat, then open this tab to see Pinecone match scores, source excerpts, and the reasoning behind the advisor's confidence level."}
-        </p>
+      <div className="flex flex-1 flex-col">
+        {onExportPdf && (
+          <div className="flex justify-end border-b border-border px-4 py-2">
+            <button
+              disabled={exportingPdf}
+              onClick={() => void onExportPdf()}
+              className="rounded-md bg-surface-2 border border-border hover:border-accent hover:text-accent-hover disabled:opacity-40 transition-colors text-xs font-medium px-3 py-1.5"
+            >
+              {exportingPdf ? "Exporting…" : "Export Evidence PDF"}
+            </button>
+          </div>
+        )}
+        <div className="flex flex-1 items-center justify-center px-8 text-center">
+          <p className="text-sm text-muted max-w-md">
+            {emptyHint ??
+              "Send a message in Chat, then open this tab to see Pinecone match scores, source excerpts, and the reasoning behind the advisor's confidence level."}
+          </p>
+        </div>
       </div>
     );
   }
@@ -25,7 +40,19 @@ export function EvidencePanel({ metadata, emptyHint }: Props) {
   const { confidence, evidence, logic, query } = metadata;
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 py-5 space-y-5">
+    <div className="flex flex-1 flex-col min-h-0">
+      {onExportPdf && (
+        <div className="flex justify-end border-b border-border px-4 py-2 shrink-0">
+          <button
+            disabled={exportingPdf}
+            onClick={() => void onExportPdf()}
+            className="rounded-md bg-surface-2 border border-border hover:border-accent hover:text-accent-hover disabled:opacity-40 transition-colors text-xs font-medium px-3 py-1.5"
+          >
+            {exportingPdf ? "Exporting…" : "Export Evidence PDF"}
+          </button>
+        </div>
+      )}
+      <div className="flex-1 overflow-y-auto px-4 py-5 space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <ConfidenceBadge score={confidence.score} label={confidence.label} />
         <span className="text-xs text-muted">
@@ -75,6 +102,7 @@ export function EvidencePanel({ metadata, emptyHint }: Props) {
           </div>
         )}
       </section>
+      </div>
     </div>
   );
 }

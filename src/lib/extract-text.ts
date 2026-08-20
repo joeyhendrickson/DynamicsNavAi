@@ -1,3 +1,8 @@
+import {
+  classifyBcSpreadsheet,
+  isBcCatalogFile,
+  isBcTableExport,
+} from "./bc-file-classifier";
 import { extractImageText, isImageFile } from "./extract-image";
 import { extractPptx } from "./extract-pptx";
 
@@ -18,6 +23,7 @@ async function extractXlsx(buffer: Buffer, filename: string): Promise<string> {
   const XLSX = await import("xlsx");
   const workbook = XLSX.read(buffer, { type: "buffer" });
   const parts: string[] = [];
+  const fileClass = classifyBcSpreadsheet(filename);
 
   for (const sheetName of workbook.SheetNames) {
     const sheet = workbook.Sheets[sheetName];
@@ -28,18 +34,37 @@ async function extractXlsx(buffer: Buffer, filename: string): Promise<string> {
     const headerRow = lines[0] ?? "";
     const rowCount = Math.max(lines.length - 1, 0);
 
-    parts.push(
-      [
+    let header: string;
+    if (isBcTableExport(filename)) {
+      header = [
         `--- Business Central table export: ${sheetName} ---`,
         `File: ${filename}`,
         `Type: Direct Business Central table export from the RSI environment`,
         `Table/Sheet: ${sheetName}`,
         `Columns: ${headerRow}`,
         `Record count: ${rowCount}`,
-        "",
-        csv,
-      ].join("\n")
-    );
+      ].join("\n");
+    } else if (isBcCatalogFile(filename)) {
+      header = [
+        `--- Business Central table catalog: ${sheetName} ---`,
+        `File: ${filename}`,
+        `Type: BC database table inventory for the RSI environment`,
+        `Sheet: ${sheetName}`,
+        `Columns: ${headerRow}`,
+        `Record count: ${rowCount}`,
+      ].join("\n");
+    } else {
+      header = [
+        `--- Spreadsheet: ${sheetName} ---`,
+        `File: ${filename}`,
+        `Type: ${fileClass === "narrative" ? "RSI internal spreadsheet" : "Spreadsheet"}`,
+        `Sheet: ${sheetName}`,
+        `Columns: ${headerRow}`,
+        `Record count: ${rowCount}`,
+      ].join("\n");
+    }
+
+    parts.push([header, "", csv].join("\n"));
   }
 
   return parts.join("\n\n");

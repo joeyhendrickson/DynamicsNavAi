@@ -8,7 +8,7 @@ import { ChatMessageList } from "@/components/ChatMessageList";
 import { ChatComposer } from "@/components/ChatComposer";
 import { EvidencePanel } from "@/components/EvidencePanel";
 import { ConfidenceBadge } from "@/components/ConfidenceBadge";
-import { exportTranscript } from "@/lib/export";
+import { exportTranscript, downloadSessionPdf } from "@/lib/export";
 
 type AdvisorView = "chat" | "evidence";
 
@@ -80,6 +80,22 @@ export function AdvisorTab() {
     }
   };
 
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exportingPdf, setExportingPdf] = useState(false);
+
+  const handlePdfExport = async (scope: "chat" | "evidence" | "full") => {
+    if (!currentSessionId) return;
+    setExportError(null);
+    setExportingPdf(true);
+    try {
+      await downloadSessionPdf(currentSessionId, scope);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : "PDF export failed");
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   const openEvidence = () => setView("evidence");
 
   return (
@@ -104,17 +120,38 @@ export function AdvisorTab() {
       <div className="flex-1 flex flex-col min-w-0">
         <PanelHeader
           title={currentTitle}
-          subtitle="Sing Creative Advisor — Business Central process guidance"
+          subtitle="Sudden Impact Labs Advisor — Business Central process guidance"
           onSave={currentSessionId ? handleRename : undefined}
           autoFocusRename={headerRenameFocus}
           onRenameFocusHandled={() => setHeaderRenameFocus(false)}
-          onExport={
+          exportActions={
             currentSessionId
-              ? () => exportTranscript(currentTitle, messages)
+              ? [
+                  {
+                    label: "Markdown",
+                    onClick: () => exportTranscript(currentTitle, messages),
+                  },
+                  {
+                    label: "PDF — Chat",
+                    onClick: () => handlePdfExport("chat"),
+                  },
+                  {
+                    label: "PDF — Evidence & Logic",
+                    onClick: () => handlePdfExport("evidence"),
+                  },
+                  {
+                    label: "PDF — Full session",
+                    onClick: () => handlePdfExport("full"),
+                  },
+                ]
               : undefined
           }
           disabled={!currentSessionId}
         />
+
+        {exportError && (
+          <p className="px-4 py-1 text-xs text-danger border-b border-border">{exportError}</p>
+        )}
 
         <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-2 gap-3">
           <nav className="flex gap-1 bg-surface-2 rounded-lg p-0.5">
@@ -197,7 +234,13 @@ export function AdvisorTab() {
             />
           </>
         ) : (
-          <EvidencePanel metadata={activeEvidence} />
+          <EvidencePanel
+            metadata={activeEvidence}
+            onExportPdf={
+              currentSessionId ? () => handlePdfExport("evidence") : undefined
+            }
+            exportingPdf={exportingPdf}
+          />
         )}
       </div>
     </div>

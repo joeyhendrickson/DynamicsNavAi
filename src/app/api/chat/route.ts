@@ -9,7 +9,7 @@ import {
 } from "@/lib/rag-confidence";
 import { supabaseAdmin } from "@/lib/supabase";
 
-const SYSTEM_PROMPT = `You are the Sing Creative Advisor — an expert internal assistant for Renaissance Services staff working in Microsoft Dynamics 365 Business Central.
+const SYSTEM_PROMPT = `You are the Sudden Impact Labs Advisor — an expert internal assistant for Renaissance Services staff working in Microsoft Dynamics 365 Business Central.
 
 You help with:
 - Answering questions about Business Central processes, workflows, and the specific personas/users documented in the knowledge base
@@ -46,16 +46,34 @@ export async function POST(request: NextRequest) {
 
   const db = supabaseAdmin();
 
+  const { data: session, error: sessionError } = await db
+    .from("chat_sessions")
+    .select("id, workspace_id")
+    .eq("id", sessionId)
+    .single();
+
+  if (sessionError || !session) {
+    return new Response(JSON.stringify({ error: "Session not found" }), { status: 404 });
+  }
+
+  const { data: workspace } = await db
+    .from("workspaces")
+    .select("pinecone_namespace")
+    .eq("id", session.workspace_id)
+    .single();
+
+  const namespace = workspace?.pinecone_namespace ?? "";
+
   const [{ data: priorMessages }, agenticResult] = await Promise.all([
     db
       .from("chat_messages")
       .select("role, content")
       .eq("session_id", sessionId)
       .order("created_at", { ascending: true }),
-    retrieveContextAgentic(message),
+    retrieveContextAgentic(message, namespace),
   ]);
 
-  const { chunks: contextChunks, passes, strategy, passLog } = agenticResult;
+  const { chunks: contextChunks, passes, strategy, passLog, bcStructured } = agenticResult;
 
   await db.from("chat_messages").insert({ session_id: sessionId, role: "user", content: message });
 
@@ -64,7 +82,7 @@ export async function POST(request: NextRequest) {
     passes,
     passLog,
   });
-  const context = formatContextForPrompt(contextChunks, message);
+  const context = formatContextForPrompt(contextChunks, message, bcStructured);
 
   const result = streamText({
     model: chatModel(),

@@ -1,4 +1,4 @@
-# Sing Creative Advisor
+# Sudden Impact Labs Advisor
 
 An AI advisor for Business Central process guidance, built on a Pinecone knowledge base sourced from files in Google Cloud Storage.
 

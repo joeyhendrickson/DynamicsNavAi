@@ -4,7 +4,7 @@ import { chatModel } from "@/lib/ai";
 import { retrieveContext, formatContextForPrompt } from "@/lib/rag";
 import { supabaseAdmin } from "@/lib/supabase";
 
-const BASE_SYSTEM_PROMPT = `You are the Sing Creative Advisor's Persona Interview Copilot. You support live persona interviews conducted with Business Central users at Renaissance Services.
+const BASE_SYSTEM_PROMPT = `You are the Sudden Impact Labs Advisor's Persona Interview Copilot. You support live persona interviews conducted with Business Central users at Renaissance Services.
 
 You have access to:
 1. A live transcript excerpt from the current interview (pasted by the interviewer in real time)
@@ -25,6 +25,24 @@ export async function POST(request: NextRequest) {
 
   const db = supabaseAdmin();
 
+  const { data: session, error: sessionError } = await db
+    .from("chat_sessions")
+    .select("id, workspace_id")
+    .eq("id", sessionId)
+    .single();
+
+  if (sessionError || !session) {
+    return new Response(JSON.stringify({ error: "Session not found" }), { status: 404 });
+  }
+
+  const { data: workspace } = await db
+    .from("workspaces")
+    .select("pinecone_namespace")
+    .eq("id", session.workspace_id)
+    .single();
+
+  const namespace = workspace?.pinecone_namespace ?? "";
+
   const ragQuery = transcript ? `${transcript}\n\n${message}` : message;
 
   const [{ data: priorMessages }, contextChunks] = await Promise.all([
@@ -33,7 +51,7 @@ export async function POST(request: NextRequest) {
       .select("role, content")
       .eq("session_id", sessionId)
       .order("created_at", { ascending: true }),
-    retrieveContext(ragQuery),
+    retrieveContext(ragQuery, undefined, namespace),
   ]);
 
   await db.from("chat_messages").insert({ session_id: sessionId, role: "user", content: message });

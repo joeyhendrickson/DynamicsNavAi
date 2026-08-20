@@ -4,8 +4,17 @@ export type FileStatus = "uploaded" | "chunking" | "embedding" | "vectorized" | 
 
 export type { RagTurnMetadata, RagConfidence, RagEvidenceChunk, ConfidenceLevel } from "./rag-confidence";
 
+export interface WorkspaceRow {
+  id: string;
+  name: string;
+  pinecone_namespace: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface ChatSessionRow {
   id: string;
+  workspace_id: string;
   tab: ChatTab;
   title: string;
   created_at: string;
@@ -37,6 +46,7 @@ export interface PersonaLiveTranscriptRow {
 
 export interface UploadedFileRow {
   id: string;
+  workspace_id: string;
   filename: string;
   gcs_path: string;
   mime_type: string | null;
