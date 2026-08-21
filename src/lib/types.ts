@@ -14,7 +14,7 @@ export interface WorkspaceRow {
 
 export interface ChatSessionRow {
   id: string;
-  workspace_id: string;
+  workspace_id?: string;
   tab: ChatTab;
   title: string;
   created_at: string;
@@ -46,7 +46,7 @@ export interface PersonaLiveTranscriptRow {
 
 export interface UploadedFileRow {
   id: string;
-  workspace_id: string;
+  workspace_id?: string;
   filename: string;
   gcs_path: string;
   mime_type: string | null;

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin, ChatTab } from "@/lib/supabase";
-import { resolveActiveWorkspace } from "@/lib/workspace";
 
 export async function GET(request: NextRequest) {
   const tab = request.nextUrl.searchParams.get("tab") as ChatTab | null;
@@ -8,12 +7,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Missing tab query param" }, { status: 400 });
   }
 
-  const workspace = await resolveActiveWorkspace(request);
-
   const { data, error } = await supabaseAdmin()
     .from("chat_sessions")
     .select("*")
-    .eq("workspace_id", workspace.id)
     .eq("tab", tab)
     .order("updated_at", { ascending: false });
 
@@ -30,15 +26,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "tab must be 'advisor' or 'persona'" }, { status: 400 });
   }
 
-  const workspace = await resolveActiveWorkspace(request);
-
   const defaultTitle =
     body.title ??
     (tab === "persona" ? "New Segment" : "New Sessions");
 
   const { data, error } = await supabaseAdmin()
     .from("chat_sessions")
-    .insert({ tab, title: defaultTitle, workspace_id: workspace.id })
+    .insert({ tab, title: defaultTitle })
     .select("*")
     .single();
 

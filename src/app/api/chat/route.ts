@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
 
   const { data: session, error: sessionError } = await db
     .from("chat_sessions")
-    .select("id, workspace_id")
+    .select("id")
     .eq("id", sessionId)
     .single();
 
@@ -56,13 +56,7 @@ export async function POST(request: NextRequest) {
     return new Response(JSON.stringify({ error: "Session not found" }), { status: 404 });
   }
 
-  const { data: workspace } = await db
-    .from("workspaces")
-    .select("pinecone_namespace")
-    .eq("id", session.workspace_id)
-    .single();
-
-  const namespace = workspace?.pinecone_namespace ?? "";
+  const namespace = "";
 
   const [{ data: priorMessages }, agenticResult] = await Promise.all([
     db

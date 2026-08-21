@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { uploadFileToGcs } from "@/lib/gcs";
 import { supabaseAdmin } from "@/lib/supabase";
-import { gcsPathForWorkspace, resolveActiveWorkspace } from "@/lib/workspace";
 
 export async function POST(request: NextRequest) {
-  const workspace = await resolveActiveWorkspace(request);
   const formData = await request.formData();
   const files = formData.getAll("files") as File[];
 
@@ -17,7 +15,7 @@ export async function POST(request: NextRequest) {
 
   for (const file of files) {
     const buffer = Buffer.from(await file.arrayBuffer());
-    const gcsPath = gcsPathForWorkspace(workspace.id, file.name);
+    const gcsPath = file.name;
 
     try {
       await uploadFileToGcs(gcsPath, buffer, file.type || undefined);
@@ -25,7 +23,6 @@ export async function POST(request: NextRequest) {
       const { data, error } = await db
         .from("uploaded_files")
         .insert({
-          workspace_id: workspace.id,
           filename: file.name,
           gcs_path: gcsPath,
           mime_type: file.type || null,

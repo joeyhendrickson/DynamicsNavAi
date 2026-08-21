@@ -1,14 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
-import { resolveActiveWorkspace } from "@/lib/workspace";
 
-export async function GET(request: NextRequest) {
-  const workspace = await resolveActiveWorkspace(request);
-
+export async function GET() {
   const { data, error } = await supabaseAdmin()
     .from("uploaded_files")
     .select("*")
-    .eq("workspace_id", workspace.id)
     .order("uploaded_at", { ascending: false });
 
   if (error) {

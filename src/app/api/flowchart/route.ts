@@ -23,12 +23,6 @@ export async function POST(request: NextRequest) {
 
     if (sessionId) {
       const db = supabaseAdmin();
-      const { data: session } = await db
-        .from("chat_sessions")
-        .select("workspace_id")
-        .eq("id", sessionId)
-        .single();
-
       await db.from("chat_messages").insert({
         session_id: sessionId,
         role: "user",
@@ -37,7 +31,6 @@ export async function POST(request: NextRequest) {
       await Promise.all([
         db.from("flow_charts").insert({
           session_id: sessionId,
-          workspace_id: session?.workspace_id ?? null,
           prompt,
           image_url: dataUrl,
         }),

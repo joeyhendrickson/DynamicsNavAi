@@ -5,21 +5,19 @@ import {
   buildSessionPdfFilename,
   type SessionPdfScope,
 } from "@/lib/session-pdf";
-import { resolveActiveWorkspace } from "@/lib/workspace";
 
 const SCOPES = new Set<SessionPdfScope>(["chat", "evidence", "full"]);
 
 export async function GET(
-  request: NextRequest,
+  _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const scopeParam = request.nextUrl.searchParams.get("scope") ?? "full";
+  const scopeParam = _request.nextUrl.searchParams.get("scope") ?? "full";
   const scope = SCOPES.has(scopeParam as SessionPdfScope)
     ? (scopeParam as SessionPdfScope)
     : "full";
 
-  const workspace = await resolveActiveWorkspace(request);
   const db = supabaseAdmin();
 
   const [
@@ -28,7 +26,7 @@ export async function GET(
     { data: questions, error: questionsError },
     { data: liveTranscripts, error: transcriptsError },
   ] = await Promise.all([
-    db.from("chat_sessions").select("*").eq("id", id).eq("workspace_id", workspace.id).single(),
+    db.from("chat_sessions").select("*").eq("id", id).single(),
     db
       .from("chat_messages")
       .select("*")

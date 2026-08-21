@@ -32,13 +32,7 @@ export async function vectorizeFile(fileId: string): Promise<VectorizeResult> {
     return { ok: false, error: "File not found" };
   }
 
-  const { data: workspace } = await db
-    .from("workspaces")
-    .select("pinecone_namespace")
-    .eq("id", fileRow.workspace_id)
-    .single();
-
-  const namespace = workspace?.pinecone_namespace ?? "";
+  const namespace = fileRow.pinecone_namespace ?? "";
 
   try {
     await db.from("uploaded_files").update({ status: "chunking" }).eq("id", fileId);

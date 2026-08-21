@@ -25,7 +25,7 @@ export interface Database {
       chat_sessions: {
         Row: {
           id: string;
-          workspace_id: string;
+          workspace_id?: string;
           tab: ChatTab;
           title: string;
           created_at: string;
@@ -33,7 +33,7 @@ export interface Database {
         };
         Insert: {
           id?: string;
-          workspace_id: string;
+          workspace_id?: string;
           tab: ChatTab;
           title?: string;
           created_at?: string;
@@ -97,7 +97,7 @@ export interface Database {
       uploaded_files: {
         Row: {
           id: string;
-          workspace_id: string;
+          workspace_id?: string;
           filename: string;
           gcs_path: string;
           mime_type: string | null;
@@ -111,7 +111,7 @@ export interface Database {
         };
         Insert: {
           id?: string;
-          workspace_id: string;
+          workspace_id?: string;
           filename: string;
           gcs_path: string;
           mime_type?: string | null;
