@@ -9,6 +9,7 @@ import { ChatComposer } from "@/components/ChatComposer";
 import { EvidencePanel } from "@/components/EvidencePanel";
 import { ConfidenceBadge } from "@/components/ConfidenceBadge";
 import { exportTranscript, downloadSessionPdf } from "@/lib/export";
+import { prepareChatImage, revokePreparedImagePreview } from "@/lib/client-image";
 
 type AdvisorView = "chat" | "evidence";
 
@@ -215,7 +216,7 @@ export function AdvisorTab() {
           <>
             <ChatMessageList
               messages={messages}
-              emptyHint="Ask about Business Central processes, personas, or request a process flow chart diagram. Answers are grounded in your vectorized knowledge base."
+              emptyHint="Ask about Business Central processes, attach screenshots for interpretation, or request a process flow chart. Answers are grounded in your knowledge base."
               evidenceByMessageId={evidenceByMessageId}
               onViewEvidence={(messageId) => {
                 selectEvidenceForMessage(messageId);
@@ -224,9 +225,12 @@ export function AdvisorTab() {
             />
             {error && <p className="px-4 py-1 text-xs text-danger">{error}</p>}
             <ChatComposer
-              onSend={(text) => send(text)}
+              onSend={(text, images) => send(text, images)}
               disabled={sending}
-              placeholder="Ask the advisor…"
+              placeholder="Ask the advisor or attach a screenshot…"
+              allowImages
+              onPrepareImage={prepareChatImage}
+              onRevokeImagePreview={revokePreparedImagePreview}
               secondaryAction={{
                 label: "🧩 Flow chart",
                 onClick: () => setFlowChartOpen((v) => !v),

@@ -3,6 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ChatMessageRow, ChatSessionRow } from "@/lib/types";
 import {
+  prepareChatImage,
+  revokePreparedImagePreview,
+  type PreparedChatImage,
+} from "@/lib/client-image";
+import {
   parseRagMetadataLine,
   type RagTurnMetadata,
 } from "@/lib/rag-confidence";
@@ -163,22 +168,28 @@ export function useAdvisorChat() {
   );
 
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, images?: PreparedChatImage[]) => {
       let sessionId = currentSessionId;
       if (!sessionId) {
         const session = await createSession();
         sessionId = session?.id ?? null;
       }
-      if (!sessionId || !text.trim()) return;
+      const trimmed = text.trim();
+      const hasImages = Boolean(images?.length);
+      if (!sessionId || (!trimmed && !hasImages)) return;
 
       setSending(true);
       setError(null);
+
+      const imageMarkdown =
+        images?.map((img) => `![${img.name}](${img.previewUrl})`).join("\n\n") ?? "";
+      const optimisticUserContent = [imageMarkdown, trimmed].filter(Boolean).join("\n\n");
 
       const userMsg: ChatMessageRow = {
         id: tempId(),
         session_id: sessionId,
         role: "user",
-        content: text,
+        content: optimisticUserContent,
         created_at: new Date().toISOString(),
       };
       const assistantMsgId = tempId();
@@ -196,7 +207,15 @@ export function useAdvisorChat() {
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sessionId, message: text }),
+          body: JSON.stringify({
+            sessionId,
+            message: trimmed,
+            images: images?.map((img) => ({
+              dataBase64: img.dataBase64,
+              mediaType: img.mediaType,
+              name: img.name,
+            })),
+          }),
         });
 
         if (!res.ok || !res.body) {
@@ -267,6 +286,9 @@ export function useAdvisorChat() {
         refreshSessions();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Something went wrong");
+        if (images?.length) {
+          for (const img of images) revokePreparedImagePreview(img);
+        }
       } finally {
         setSending(false);
       }

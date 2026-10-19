@@ -1,6 +1,11 @@
 import { NextRequest } from "next/server";
 import { streamText } from "ai";
 import { chatModel } from "@/lib/ai";
+import {
+  buildAdvisorTurnFromImage,
+  buildUserMessageForStorage,
+  interpretAdvisorImage,
+} from "@/lib/advisor-image";
 import { retrieveContextAgentic } from "@/lib/rag-agentic";
 import { formatContextForPrompt } from "@/lib/rag";
 import {
@@ -8,6 +13,11 @@ import {
   encodeRagMetadataLine,
 } from "@/lib/rag-confidence";
 import { supabaseAdmin } from "@/lib/supabase";
+
+export const maxDuration = 120;
+
+const MAX_IMAGES = 3;
+const MAX_IMAGE_BYTES = 1_200_000;
 
 const SYSTEM_PROMPT = `You are the Sudden Impact Labs Advisor — an expert internal assistant for Renaissance Services staff working in Microsoft Dynamics 365 Business Central.
 
@@ -33,13 +43,31 @@ Do NOT claim the knowledge base only provides high-level process/ownership views
 
 When the Answer focus instructs you to use a specific source type, do not dilute the answer with unrelated ERP overview material that may appear in the context. Be direct: state the answer first, then cite the supporting source file.
 
-If the context truly doesn't cover something, say so clearly rather than guessing, and answer from general Business Central expertise instead. Be concise, structured, and practical. Cite which source file (and slide or BC table export when available) supports key facts.`;
+If the context truly doesn't cover something, say so clearly rather than guessing, and answer from general Business Central expertise instead. Be concise, structured, and practical. Cite which source file (and slide or BC table export when available) supports key facts.
+
+When the user attaches photo(s), their message includes an **Attached photo(s) — contextual interpretation** section from vision analysis. Treat that as primary context for the question; combine it with the knowledge base when relevant.`;
 
 export async function POST(request: NextRequest) {
-  const { sessionId, message } = await request.json();
+  const body = await request.json().catch(() => ({}));
+  const sessionId = body.sessionId as string | undefined;
+  const message = (body.message as string | undefined) ?? "";
+  const images = (body.images as { dataBase64?: string; mediaType?: string; name?: string }[] | undefined) ?? [];
 
-  if (!sessionId || !message) {
-    return new Response(JSON.stringify({ error: "sessionId and message are required" }), {
+  if (!sessionId) {
+    return new Response(JSON.stringify({ error: "sessionId is required" }), {
+      status: 400,
+    });
+  }
+
+  const trimmedMessage = message.trim();
+  if (!trimmedMessage && images.length === 0) {
+    return new Response(JSON.stringify({ error: "message or images are required" }), {
+      status: 400,
+    });
+  }
+
+  if (images.length > MAX_IMAGES) {
+    return new Response(JSON.stringify({ error: `At most ${MAX_IMAGES} images per message` }), {
       status: 400,
     });
   }
@@ -58,32 +86,60 @@ export async function POST(request: NextRequest) {
 
   const namespace = "";
 
+  const interpretations: { filename: string; interpretation: string }[] = [];
+  const imageMarkdownParts: string[] = [];
+
+  for (const [index, img] of images.entries()) {
+    if (!img.dataBase64 || !img.mediaType) {
+      return new Response(JSON.stringify({ error: "Invalid image payload" }), { status: 400 });
+    }
+    const buffer = Buffer.from(img.dataBase64, "base64");
+    if (buffer.length > MAX_IMAGE_BYTES) {
+      return new Response(JSON.stringify({ error: "Image too large after encoding" }), {
+        status: 400,
+      });
+    }
+    const filename = img.name?.trim() || `photo-${index + 1}.jpg`;
+    const interpretation = await interpretAdvisorImage(buffer, filename, img.mediaType);
+    interpretations.push({ filename, interpretation });
+    const dataUrl = `data:${img.mediaType};base64,${img.dataBase64}`;
+    imageMarkdownParts.push(`![${filename}](${dataUrl})`);
+  }
+
+  const userMessageForModel = buildAdvisorTurnFromImage(trimmedMessage, interpretations);
+  const userMessageForStorage = buildUserMessageForStorage(trimmedMessage, imageMarkdownParts);
+  const ragQuery = userMessageForModel;
+
   const [{ data: priorMessages }, agenticResult] = await Promise.all([
     db
       .from("chat_messages")
       .select("role, content")
       .eq("session_id", sessionId)
       .order("created_at", { ascending: true }),
-    retrieveContextAgentic(message, namespace),
+    retrieveContextAgentic(ragQuery, namespace),
   ]);
 
   const { chunks: contextChunks, passes, strategy, passLog, bcStructured } = agenticResult;
 
-  await db.from("chat_messages").insert({ session_id: sessionId, role: "user", content: message });
+  await db.from("chat_messages").insert({
+    session_id: sessionId,
+    role: "user",
+    content: userMessageForStorage,
+  });
 
-  const ragMetadata = buildRagTurnMetadata(message, contextChunks, {
+  const ragMetadata = buildRagTurnMetadata(ragQuery, contextChunks, {
     strategy,
     passes,
     passLog,
   });
-  const context = formatContextForPrompt(contextChunks, message, bcStructured);
+  const context = formatContextForPrompt(contextChunks, ragQuery, bcStructured);
 
   const result = streamText({
     model: chatModel(),
     system: `${SYSTEM_PROMPT}\n\nKnowledge base context:\n${context}`,
     messages: [
       ...(priorMessages ?? []).map((m) => ({ role: m.role, content: m.content })),
-      { role: "user" as const, content: message },
+      { role: "user" as const, content: userMessageForModel },
     ],
     onFinish: async ({ text }) => {
       const assistantRow = {
